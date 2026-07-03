@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AI 网站连通性测试</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      line-height: 1.55;
+    }
+    body {
+      margin: 0;
+      padding: 24px;
+      background: #f6f7f9;
+      color: #111827;
+    }
+    main {
+      max-width: 720px;
+      margin: 0 auto;
+      background: #fff;
+      border: 1px solid #e5e7eb;
+      border-radius: 10px;
+      padding: 24px;
+    }
+    h1 {
+      margin: 0 0 12px;
+      font-size: 28px;
+    }
+    button {
+      border: 0;
+      border-radius: 8px;
+      padding: 12px 16px;
+      background: #111827;
+      color: white;
+      font-size: 16px;
+    }
+    pre {
+      white-space: pre-wrap;
+      word-break: break-word;
+      background: #f3f4f6;
+      border-radius: 8px;
+      padding: 14px;
+      min-height: 120px;
+    }
+    .ok { color: #047857; font-weight: 700; }
+    .bad { color: #b91c1c; font-weight: 700; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>AI 网站连通性测试</h1>
+    <p>如果你能看到这个页面，说明静态网页已经可以打开。点击下面按钮会继续测试后端 Serverless 接口。</p>
+    <button id="run">测试后端接口</button>
+    <p id="status">等待测试</p>
+    <pre id="result"></pre>
+  </main>
+
+  <script>
+    const statusEl = document.querySelector('#status');
+    const resultEl = document.querySelector('#result');
+    const button = document.querySelector('#run');
+
+    async function runTest() {
+      const started = performance.now();
+      statusEl.textContent = '正在请求 /api/ping ...';
+      resultEl.textContent = '';
+      button.disabled = true;
+
+      try {
+        const response = await fetch('/api/ping?ts=' + Date.now(), { cache: 'no-store' });
+        const elapsed = Math.round(performance.now() - started);
+        const text = await response.text();
+
+        statusEl.innerHTML = response.ok
+          ? '<span class="ok">后端接口可访问</span>'
+          : '<span class="bad">后端接口返回异常</span>';
+
+        resultEl.textContent = JSON.stringify({
+          ok: response.ok,
+          status: response.status,
+          elapsed_ms: elapsed,
+          response: safeJson(text),
+          browser_time: new Date().toISOString(),
+          page_url: location.href,
+          user_agent: navigator.userAgent
+        }, null, 2);
+      } catch (error) {
+        const elapsed = Math.round(performance.now() - started);
+        statusEl.innerHTML = '<span class="bad">后端接口请求失败</span>';
+        resultEl.textContent = JSON.stringify({
+          ok: false,
+          elapsed_ms: elapsed,
+          error: String(error),
+          browser_time: new Date().toISOString(),
+          page_url: location.href,
+          user_agent: navigator.userAgent
+        }, null, 2);
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    function safeJson(text) {
+      try { return JSON.parse(text); } catch { return text; }
+    }
+
+    button.addEventListener('click', runTest);
+  </script>
+</body>
+</html>
